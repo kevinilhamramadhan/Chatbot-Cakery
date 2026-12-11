@@ -67,11 +67,18 @@ NAMA_TOOL_OWNER = {t.name for t in TOOLS_OWNER}
 async def tools_untuk(wa_number: str) -> list:
     """Tool yang dimuat untuk penelepon ini.
 
-    Pelanggan biasa tidak cuma ditolak waktu memanggil — definisi tool-nya tidak
-    pernah sampai ke model. Bedanya nyata: kalau definisinya ikut dimuat, model
-    1,7 B sesekali menyebut namanya di jawaban ("via tool financial_report"),
-    dan pelanggan jadi tahu ada laporan keuangan yang bisa diminta. Penjaga di
-    dalam tool-nya tetap ada sebagai lapis kedua.
+    - Pelanggan biasa: TOOLS_UMUM. Tool Owner tidak cuma ditolak waktu dipanggil,
+      definisinya tidak pernah sampai ke model. Kalau ikut dimuat, model 1,7 B
+      sesekali menyebut namanya di jawaban ("via tool financial_report"), dan
+      pelanggan jadi tahu ada laporan keuangan yang bisa diminta. Penjaga di
+      dalam tool-nya tetap ada sebagai lapis kedua.
+    - Owner: hanya TOOLS_OWNER. Keputusan Kevin (11 Des 2026): nomor internal
+      tidak dipakai memesan (add_to_cart menolaknya sejak 20 Nov), jadi tool
+      transaksi dan info pesanan tidak punya guna untuk Owner dan hanya
+      menambah pilihan yang bisa salah dipilih model.
+    - Admin dan Staff: tidak ada tool. Mereka tidak memesan dan tidak boleh
+      melihat angka bisnis. Perintah takeover mereka ditangani escalation.py,
+      bukan oleh tool.
 
     Gagal membaca direktori peran = dianggap pelanggan biasa: kalau ragu, lebih
     baik Owner kehilangan dua tool sebentar daripada angka toko bocor.
@@ -79,8 +86,12 @@ async def tools_untuk(wa_number: str) -> list:
     from app.conversation import rbac
 
     try:
-        if await rbac.boleh(wa_number, rbac.OWNER):
-            return ALL_TOOLS
+        orang = await rbac.siapa(wa_number)
     except Exception:  # noqa: BLE001 - izin tidak boleh menjatuhkan giliran
-        logger.warning("peran tidak terbaca, tool Owner tidak dimuat", exc_info=True)
-    return TOOLS_UMUM
+        logger.warning("peran tidak terbaca, dianggap pelanggan biasa", exc_info=True)
+        return TOOLS_UMUM
+    if orang is None:
+        return TOOLS_UMUM
+    if orang.level <= rbac.OWNER:
+        return TOOLS_OWNER
+    return []

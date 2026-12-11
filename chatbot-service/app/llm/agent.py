@@ -217,12 +217,13 @@ async def run_agent(wa_number: str, user_text: str, history: list[dict]) -> str:
     messages.append(pengingat)
     messages.append(HumanMessage(content=pertanyaan_dengan_konteks(user_text, rag_context)))
 
-    # Tool Owner tidak dimuat untuk pelanggan biasa — bukan cuma ditolak waktu
-    # dipanggil. Prefix KV-cache tetap aman: daftarnya konstan per peran, jadi
-    # yang ada hanya dua bentuk prompt, bukan berubah tiap giliran.
+    # Daftar tool bergantung peran (lihat registry.tools_untuk): pelanggan,
+    # Owner, atau tanpa tool sama sekali untuk Admin/Staff. Prefix KV-cache tetap
+    # aman: daftarnya konstan per peran, bukan berubah tiap giliran. Daftar
+    # kosong tidak di-bind, supaya permintaan ke Ollama tidak membawa "tools": [].
     tools = await tools_untuk(wa_number)
     diizinkan = {t.name for t in tools}
-    llm = get_llm().bind_tools(tools)
+    llm = get_llm().bind_tools(tools) if tools else get_llm()
 
     try:
         ai: AIMessage = await llm.ainvoke(messages)

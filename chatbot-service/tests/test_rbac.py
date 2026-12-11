@@ -138,20 +138,65 @@ async def test_dua_bentuk_balasan_dari_endpoint_yang_sama(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_tool_owner_tidak_dimuat_untuk_selain_owner(direktori):
-    """Bukan cuma ditolak waktu dipanggil — definisinya tidak pernah sampai ke
-    model. Kalau ikut dimuat, model 1,7 B sesekali menyebut namanya di jawaban
-    dan pelanggan jadi tahu ada laporan keuangan yang bisa diminta."""
+async def test_tool_per_peran(direktori):
+    """Keputusan Kevin (11 Des 2026): pelanggan mendapat tool umum, Owner hanya
+    dua tool laporan, Admin dan Staff tidak mendapat tool sama sekali. Nomor
+    internal tidak memesan, jadi tool transaksi tidak berguna bagi mereka. Tool
+    Owner juga tidak pernah sampai ke model pelanggan: kalau ikut dimuat, model
+    1,7 B sesekali menyebut namanya dan pelanggan tahu laporan itu ada."""
     from app.tools import registry
 
-    for nomor in (ADMIN_WA, STAF_WA, PELANGGAN_WA):
-        nama = {t.name for t in await registry.tools_untuk(nomor)}
-        assert nama == {t.name for t in registry.TOOLS_UMUM}, nomor
-        assert not (nama & registry.NAMA_TOOL_OWNER), nomor
+    nama = {t.name for t in await registry.tools_untuk(PELANGGAN_WA)}
+    assert nama == {t.name for t in registry.TOOLS_UMUM}
+    assert not (nama & registry.NAMA_TOOL_OWNER)
 
     nama_owner = {t.name for t in await registry.tools_untuk(OWNER_WA)}
-    assert registry.NAMA_TOOL_OWNER <= nama_owner
-    assert len(nama_owner) == len(registry.ALL_TOOLS)
+    assert nama_owner == registry.NAMA_TOOL_OWNER
+
+    for nomor in (ADMIN_WA, STAF_WA):
+        assert await registry.tools_untuk(nomor) == [], nomor
+
+
+@pytest.mark.asyncio
+async def test_admin_tanpa_tool_tidak_bind_daftar_kosong(direktori, monkeypatch):
+    """Admin/Staff tidak punya tool: model dipanggil tanpa bind_tools, jadi
+    permintaan ke Ollama tidak membawa daftar tool kosong."""
+    from langchain_core.messages import AIMessage
+
+    from app.llm import agent
+
+    diikat = []
+
+    class _LLM:
+        def bind_tools(self, tools):
+            diikat.append(list(tools))
+            return self
+
+        async def ainvoke(self, messages):
+            return AIMessage(content="Halo kak, ada yang bisa dibantu?")
+
+    class _Hasil:
+        best_similarity, in_scope = 0.2, False
+
+        def context_text(self):
+            return ""
+
+    monkeypatch.setattr(agent, "get_llm", lambda: _LLM())
+    monkeypatch.setattr(agent, "retrieve", lambda q: _Hasil())
+    for nomor in (ADMIN_WA, STAF_WA):
+        set_turn_context(TurnContext(wa_number=nomor, user_text="halo"))
+        assert await agent.run_agent(nomor, "halo", [])
+    assert diikat == []
+
+    set_turn_context(TurnContext(wa_number=OWNER_WA, user_text="halo"))
+    await agent.run_agent(OWNER_WA, "halo", [])
+    assert [{t.name for t in d} for d in diikat] == [registry_owner()]
+
+
+def registry_owner():
+    from app.tools import registry
+
+    return registry.NAMA_TOOL_OWNER
 
 
 @pytest.mark.asyncio

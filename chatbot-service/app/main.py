@@ -89,7 +89,7 @@ async def _warmup_models() -> None:
     from app.llm.agent import pesan_pembuka
     from app.llm.client import get_llm
     from app.rag.embeddings import get_embedding_function
-    from app.tools.registry import ALL_TOOLS, TOOLS_UMUM
+    from app.tools.registry import TOOLS_OWNER, TOOLS_UMUM
 
     # Sesudah VM menyala, chatbot biasanya hidup lebih dulu daripada Ollama
     # (yang masih memuat model dan menarik GGUF-nya). Dulu satu kegagalan di sini
@@ -99,11 +99,12 @@ async def _warmup_models() -> None:
         try:
             await asyncio.to_thread(get_embedding_function().embed_one, "warmup")
             # Setiap bentuk prefix yang dipakai giliran sungguhan: arahan bahasa
-            # dan daftar tool ikut di dalam prefix, jadi pelanggan Indonesia,
-            # pelanggan Inggris, dan Owner masing-masing punya bentuk sendiri.
-            # Ollama menyimpan beberapa prompt sekaligus, jadi keempatnya tetap
-            # hangat. Pelanggan Indonesia duluan — itu yang paling sering datang.
-            for tools in (TOOLS_UMUM, ALL_TOOLS):
+            # dan daftar tool ikut di dalam prefix, jadi pelanggan, Owner, dan
+            # Admin/Staff (tanpa tool) masing-masing punya bentuk sendiri per
+            # bahasa. Pelanggan Indonesia duluan — itu yang paling sering datang.
+            # Admin/Staff tidak dipanaskan: mereka jarang bicara dengan bot, dan
+            # Ollama hanya menyimpan sedikit prompt sekaligus.
+            for tools in (TOOLS_UMUM, TOOLS_OWNER):
                 for lang in (bahasa.ID, bahasa.EN):
                     pembuka, pengingat = pesan_pembuka(lang)
                     await get_llm().bind_tools(tools).ainvoke(
