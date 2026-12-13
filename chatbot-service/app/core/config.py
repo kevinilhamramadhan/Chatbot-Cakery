@@ -61,17 +61,18 @@ class Settings(BaseSettings):
 
     # ── Ollama (LLM + embeddings) ─────────────────────────────────────────────
     ollama_base_url: str = "http://localhost:11434"
-    # v4 fine-tune. v3 (toti-qwen-1.7b) mangles product names against the current
-    # catalogue — measured live: it invents "Brownies 10cm Cokelat" for "brownies
-    # coklat" and answers menu questions without calling get_menu. Don't go back.
-    llm_model: str = "toti-qwen-1.7b-v4"
+    # Model yang dipakai produksi dan diuji di laporan TA: Qwen3 1,7B hasil
+    # fine-tuning LoRA, dikuantisasi Q4_K_M (Modelfile di repo Deploy-Toti-Cakery).
+    llm_model: str = "toti-qwen-1.7b-v12"
     # v11: intent pelanggan diputuskan model, bukan aturan kata kunci di
     # orchestrator. Nyalakan BERSAMAAN dengan model v11 (dilatih dengan prompt
     # dan tool versi ini); v10 tetap memakai aturannya. Lihat
     # finetune/generate_dataset.py.
-    intent_dari_model: bool = False
+    intent_dari_model: bool = True
     embedding_model: str = "qwen3-embedding:0.6b"
-    llm_temperature: float = 0.7
+    # 0,3 dan top-p 0,8 = pengaturan produksi dan pengujian laporan TA. Jangan 0
+    # (greedy): model kecil bisa berulang tanpa henti.
+    llm_temperature: float = 0.3
     llm_top_p: float = 0.8
     # 8192, bukan 32768. Ollama memesan KV cache sebesar num_ctx saat model
     # dimuat, dan itu dibayar terus-menerus karena OLLAMA_KEEP_ALIVE=-1 menahan
@@ -85,7 +86,7 @@ class Settings(BaseSettings):
     llm_num_ctx: int = 8192
     # Hard cap on generated tokens per reply, and the main lever on the latency
     # TAIL. CPU generation runs ~10 tok/s here, so 768 tokens = ~77s — measured:
-    # a rambling turn hit 120s. 384 keeps the worst case near 40s and is still
+    # a rambling turn hit 120s. 192 keeps the worst case near 20s and is still
     # far more than a WhatsApp reply needs (tool calls are ~30 tokens; the long
     # outputs customers see, like the menu, are printed by the TOOL, not
     # generated). Raise only if replies start getting cut off mid-sentence.

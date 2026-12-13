@@ -27,6 +27,10 @@ os.environ.update({
     # mocked, and an unmocked one should fail loudly rather than hit a real host.
     "BACKEND_BASE_URL": "http://backend.invalid",
     "OLLAMA_BASE_URL": "http://ollama.invalid",
+    # Default config sekarang = produksi (intent dari model, v12). Suite ini
+    # ditulis untuk jalur aturan; tes jalur model menyalakannya sendiri lewat
+    # monkeypatch, seperti sebelum default diganti.
+    "INTENT_DARI_MODEL": "false",
 })
 
 import pytest  # noqa: E402
