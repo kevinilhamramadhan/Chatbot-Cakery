@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     # Model yang dipakai produksi dan diuji di laporan TA: Qwen3 1,7B hasil
     # fine-tuning LoRA, dikuantisasi Q4_K_M (Modelfile di repo Deploy-Toti-Cakery).
-    llm_model: str = "toti-qwen-1.7b-v12"
+    llm_model: str = "toti-qwen-1.7b-v15"
     # v11: intent pelanggan diputuskan model, bukan aturan kata kunci di
     # orchestrator. Nyalakan BERSAMAAN dengan model v11 (dilatih dengan prompt
     # dan tool versi ini); v10 tetap memakai aturannya. Lihat
